@@ -1,5 +1,5 @@
 {
-  "name": "grab",
+  "name": "grab-screenshot",
   "version": "2.0.0",
   "description": "A lightweight, developer-friendly tool for capturing, annotating, and exporting on-screen visuals for documentation, debugging, and knowledge sharing.",
   "main": "dist/main/index.js",
@@ -39,7 +39,7 @@
     "typescript": "^5.7.3"
   },
   "build": {
-    "appId": "com.akv004.grab",
+    "appId": "com.akv004.grab-screenshot",
     "directories": {
       "output": "release"
     },

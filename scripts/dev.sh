@@ -80,7 +80,7 @@ echo ""
 
 # Kill any existing processes to prevent port conflicts
 echo "🧹 Cleaning up existing processes..."
-pkill -f "target/debug/grab" 2>/dev/null || true
+pkill -f "target/debug/grab-screenshot" 2>/dev/null || true
 pkill -f "vite.*5173" 2>/dev/null || true
 lsof -ti :5173 2>/dev/null | xargs -r kill -9 2>/dev/null || true
 sleep 1

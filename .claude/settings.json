@@ -1,7 +1,11 @@
 {
   "permissions": {
     "allow": [
-      "Bash(nvidia-smi:*)"
+      "Bash(nvidia-smi:*)",
+      "Bash(pnpm tsc)",
+      "Bash(pnpm tsc *)",
+      "Bash(cargo check)",
+      "Bash(cargo check *)"
     ]
   }
 }
