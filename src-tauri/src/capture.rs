@@ -39,6 +39,25 @@ pub fn capture_display(display_id: &str) -> GrabResult<(RgbaImage, CaptureMetada
     capture_monitor(&monitor)
 }
 
+/// Monitors ordered left to right, then top to bottom, so screen numbers
+/// follow the physical layout instead of the order the OS reports them in.
+fn ordered_monitors() -> GrabResult<Vec<Monitor>> {
+    let mut monitors = Monitor::all().map_err(|e| GrabError::CaptureFailed(e.to_string()))?;
+    monitors.sort_by_key(|m| (m.x().unwrap_or(0), m.y().unwrap_or(0)));
+    Ok(monitors)
+}
+
+/// Capture the Nth screen (1-based), counted left to right
+pub fn capture_screen_number(number: usize) -> GrabResult<(RgbaImage, CaptureMetadata)> {
+    let monitors = ordered_monitors()?;
+    let monitor = number
+        .checked_sub(1)
+        .and_then(|i| monitors.get(i))
+        .ok_or_else(|| GrabError::SourceNotFound(format!("Screen {} is not connected", number)))?;
+
+    capture_monitor(monitor)
+}
+
 /// Capture a specific monitor
 fn capture_monitor(monitor: &Monitor) -> GrabResult<(RgbaImage, CaptureMetadata)> {
     let image = monitor
@@ -133,7 +152,7 @@ pub fn capture_region(
 
 /// Get all available screen sources (monitors)
 pub fn get_screen_sources() -> GrabResult<Vec<CaptureSource>> {
-    let monitors = Monitor::all().map_err(|e| GrabError::CaptureFailed(e.to_string()))?;
+    let monitors = ordered_monitors()?;
 
     let sources = monitors
         .into_iter()

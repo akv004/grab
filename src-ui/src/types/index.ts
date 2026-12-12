@@ -70,6 +70,8 @@ export interface ShortcutConfig {
   fullScreen: string;
   region: string;
   window: string;
+  screen1: string;
+  screen2: string;
 }
 
 /**

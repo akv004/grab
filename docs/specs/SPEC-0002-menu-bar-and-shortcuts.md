@@ -29,7 +29,7 @@ Users want quick, unobtrusive access to capture actions without keeping a window
 ## 6. Requirements
 ### Functional Requirements
 1. FR-1: Create a tray/menu bar icon on startup with items: Capture Full Screen, Capture Region, Capture Window, Open Settings, Quit.
-2. FR-2: Register global shortcuts: Cmd+Shift+1 (full screen), Cmd+Shift+2 (region), Cmd+Shift+3 (window); must work when unfocused and unregister on quit.
+2. FR-2: Register global shortcuts: Cmd+Shift+1 (full screen), Cmd+Shift+2 (region), Cmd+Shift+3 (window), Alt+Shift+1 (screen 1), Alt+Shift+2 (screen 2); must work when unfocused and unregister on quit. Screens are numbered left to right by position; full screen stays the primary monitor.
 3. FR-3: Capture flows use desktop capture APIs, save to configurable output folder, and copy to clipboard by default.
 4. FR-4: Settings window allows changing output folder, remapping shortcuts, toggling clipboard copy; opens only on request.
 

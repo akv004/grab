@@ -91,12 +91,25 @@ pub struct CaptureSource {
 }
 
 /// Keyboard shortcut configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ShortcutConfig {
     pub full_screen: String,
     pub region: String,
     pub window: String,
+    /// Screens are counted left to right; see `capture::capture_screen_number`.
+    #[serde(default = "default_screen1_shortcut")]
+    pub screen1: String,
+    #[serde(default = "default_screen2_shortcut")]
+    pub screen2: String,
+}
+
+fn default_screen1_shortcut() -> String {
+    "Alt+Shift+1".to_string()
+}
+
+fn default_screen2_shortcut() -> String {
+    "Alt+Shift+2".to_string()
 }
 
 impl Default for ShortcutConfig {
@@ -105,6 +118,8 @@ impl Default for ShortcutConfig {
             full_screen: "CommandOrControl+Shift+1".to_string(),
             region: "CommandOrControl+Shift+2".to_string(),
             window: "CommandOrControl+Shift+3".to_string(),
+            screen1: default_screen1_shortcut(),
+            screen2: default_screen2_shortcut(),
         }
     }
 }
@@ -174,4 +189,50 @@ pub struct CaptureError {
     pub message: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub details: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A preferences.json written before the per-screen shortcuts existed must
+    /// load with the user's bindings intact, not fall back to all defaults.
+    #[test]
+    fn preferences_without_screen_shortcuts_keep_existing_bindings() {
+        let saved = r#"{
+            "outputFolder": "/tmp/captures",
+            "copyToClipboard": false,
+            "saveToDisk": true,
+            "defaultMode": "full-screen",
+            "namingTemplate": "grab-{date}-{time}-{mode}",
+            "shortcuts": {
+                "fullScreen": "CommandOrControl+Shift+9",
+                "region": "CommandOrControl+Shift+2",
+                "window": "F8"
+            },
+            "openEditorAfterCapture": false,
+            "hideEditorDuringCapture": false,
+            "showNotifications": true
+        }"#;
+
+        let prefs: CapturePreferences = serde_json::from_str(saved).unwrap();
+
+        assert_eq!(prefs.output_folder, "/tmp/captures");
+        assert!(!prefs.copy_to_clipboard);
+        assert_eq!(prefs.shortcuts.full_screen, "CommandOrControl+Shift+9");
+        assert_eq!(prefs.shortcuts.window, "F8");
+        assert_eq!(prefs.shortcuts.screen1, "Alt+Shift+1");
+        assert_eq!(prefs.shortcuts.screen2, "Alt+Shift+2");
+    }
+
+    #[test]
+    fn screen_shortcuts_round_trip_as_camel_case() {
+        let mut cfg = ShortcutConfig::default();
+        cfg.screen2 = "F9".to_string();
+
+        let json = serde_json::to_value(&cfg).unwrap();
+        assert_eq!(json["screen1"], "Alt+Shift+1");
+        assert_eq!(json["screen2"], "F9");
+        assert_eq!(serde_json::from_value::<ShortcutConfig>(json).unwrap(), cfg);
+    }
 }

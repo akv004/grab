@@ -19,6 +19,8 @@ export interface CapturePreferences {
     fullScreen: string;
     region: string;
     window: string;
+    screen1: string;
+    screen2: string;
   };
   openEditorAfterCapture: boolean;
   hideEditorDuringCapture: boolean;
@@ -47,6 +49,7 @@ interface AppState {
   preferences: CapturePreferences | null;
   loadPreferences: () => Promise<void>;
   updatePreferences: (prefs: Partial<CapturePreferences>) => Promise<void>;
+  updateShortcuts: (shortcuts: CapturePreferences['shortcuts']) => Promise<void>;
 
   // Sources
   screenSources: CaptureSource[];
@@ -110,6 +113,12 @@ export const useAppStore = create<AppState>((set, get) => ({
       console.error('Failed to update preferences:', error);
       set({ error: String(error) });
     }
+  },
+  updateShortcuts: async (shortcuts: CapturePreferences['shortcuts']) => {
+    const current = get().preferences;
+    if (!current) return;
+    await invoke('update_shortcuts', { shortcutsConfig: shortcuts });
+    set({ preferences: { ...current, shortcuts } });
   },
 
   // Sources

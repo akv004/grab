@@ -6,8 +6,9 @@ use crate::capture;
 use crate::error::{GrabError, GrabResult};
 use crate::history::HistoryStore;
 use crate::preferences::PreferencesStore;
+use crate::shortcuts;
 use crate::types::{
-    CapturePreferences, CaptureResult, CaptureSource, HistoryItem, RegionBounds,
+    CapturePreferences, CaptureResult, CaptureSource, HistoryItem, RegionBounds, ShortcutConfig,
 };
 use base64::Engine;
 use image::RgbaImage;
@@ -145,13 +146,49 @@ pub fn get_preferences(prefs: State<'_, PreferencesStore>) -> CapturePreferences
     prefs.get()
 }
 
-/// Update preferences
+/// Update preferences. If shortcuts changed, re-registers them so the new
+/// bindings take effect without a restart. Returns an error (and rolls back
+/// to the previous shortcuts) if the new bindings can't be registered.
 #[tauri::command]
 pub fn set_preferences(
     preferences: CapturePreferences,
     prefs: State<'_, PreferencesStore>,
+    app: AppHandle,
 ) -> Result<(), GrabError> {
-    prefs.set(preferences)
+    let previous = prefs.get();
+    let shortcuts_changed = previous.shortcuts != preferences.shortcuts;
+
+    prefs.set(preferences)?;
+
+    if shortcuts_changed {
+        if let Err(e) = shortcuts::apply_shortcuts(&app) {
+            // Roll back so on-disk state matches what's actually registered.
+            let _ = prefs.set(previous);
+            let _ = shortcuts::apply_shortcuts(&app);
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Update only the keyboard shortcuts. Validates and registers the new
+/// bindings; on failure restores the previous bindings.
+#[tauri::command]
+pub fn update_shortcuts(
+    shortcuts_config: ShortcutConfig,
+    prefs: State<'_, PreferencesStore>,
+    app: AppHandle,
+) -> Result<(), GrabError> {
+    let previous_shortcuts = prefs.get().shortcuts;
+
+    if let Err(e) = shortcuts::apply_from_config(&app, &shortcuts_config) {
+        let _ = shortcuts::apply_from_config(&app, &previous_shortcuts);
+        return Err(e);
+    }
+
+    let mut updated = prefs.get();
+    updated.shortcuts = shortcuts_config;
+    prefs.set(updated)
 }
 
 /// Get the output folder path
@@ -677,6 +714,33 @@ pub async fn trigger_capture_display(app: &AppHandle, display_id: &str) -> GrabR
 
     let (image, metadata) = capture::capture_display(display_id)?;
     let preferences = prefs.get();
+
+    save_and_process_capture(app, &image, metadata, &preferences, &history).await?;
+
+    Ok(())
+}
+
+/// Trigger capture of the Nth screen, counted left to right (called from shortcuts)
+pub async fn trigger_capture_screen(app: &AppHandle, number: usize) -> GrabResult<()> {
+    let prefs = app.state::<PreferencesStore>();
+    let history = app.state::<HistoryStore>();
+    let preferences = prefs.get();
+
+    let (image, metadata) = match capture::capture_screen_number(number) {
+        Ok(captured) => captured,
+        Err(e) => {
+            // Keyboard-only flow: without this the keypress would fail silently.
+            if preferences.show_notifications {
+                app.notification()
+                    .builder()
+                    .title("Capture Failed")
+                    .body(e.to_string())
+                    .show()
+                    .ok();
+            }
+            return Err(e);
+        }
+    };
 
     save_and_process_capture(app, &image, metadata, &preferences, &history).await?;
 

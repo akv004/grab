@@ -1,11 +1,19 @@
 import { useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useAppStore } from '../state/store';
+import ShortcutInput from '../components/ShortcutInput';
 
 export default function Settings() {
   const preferences = useAppStore((state) => state.preferences);
   const loadPreferences = useAppStore((state) => state.loadPreferences);
   const updatePreferences = useAppStore((state) => state.updatePreferences);
+  const updateShortcuts = useAppStore((state) => state.updateShortcuts);
+  const screenSources = useAppStore((state) => state.screenSources);
+  const loadScreenSources = useAppStore((state) => state.loadScreenSources);
+
+  useEffect(() => {
+    loadScreenSources();
+  }, [loadScreenSources]);
 
   useEffect(() => {
     if (!preferences) {
@@ -120,33 +128,68 @@ export default function Settings() {
 
       <div className="settings-section">
         <h2>Keyboard Shortcuts</h2>
-        
+
         <div className="settings-row">
           <div className="settings-label">
             <span>Full Screen Capture</span>
+            <small>Primary monitor. Click and press a key combo. Esc to cancel.</small>
           </div>
-          <code style={{ background: 'var(--bg-tertiary)', padding: '4px 8px', borderRadius: '4px' }}>
-            {preferences.shortcuts.fullScreen.replace('CommandOrControl', '⌘/Ctrl')}
-          </code>
+          <ShortcutInput
+            value={preferences.shortcuts.fullScreen}
+            onCommit={(next) =>
+              updateShortcuts({ ...preferences.shortcuts, fullScreen: next })
+            }
+          />
         </div>
+
+        {(['screen1', 'screen2'] as const).map((key, i) => (
+          <div className="settings-row" key={key}>
+            <div className="settings-label">
+              <span>Screen {i + 1} Capture</span>
+              <small>
+                {screenSources[i]?.name ?? 'Not connected'} — screens count left to right.
+              </small>
+            </div>
+            <ShortcutInput
+              value={preferences.shortcuts[key]}
+              onCommit={(next) =>
+                updateShortcuts({ ...preferences.shortcuts, [key]: next })
+              }
+            />
+          </div>
+        ))}
 
         <div className="settings-row">
           <div className="settings-label">
             <span>Region Capture</span>
+            <small>Opens the region-select overlay.</small>
           </div>
-          <code style={{ background: 'var(--bg-tertiary)', padding: '4px 8px', borderRadius: '4px' }}>
-            {preferences.shortcuts.region.replace('CommandOrControl', '⌘/Ctrl')}
-          </code>
+          <ShortcutInput
+            value={preferences.shortcuts.region}
+            onCommit={(next) =>
+              updateShortcuts({ ...preferences.shortcuts, region: next })
+            }
+          />
         </div>
 
         <div className="settings-row">
           <div className="settings-label">
             <span>Window Capture</span>
+            <small>Capture a single window.</small>
           </div>
-          <code style={{ background: 'var(--bg-tertiary)', padding: '4px 8px', borderRadius: '4px' }}>
-            {preferences.shortcuts.window.replace('CommandOrControl', '⌘/Ctrl')}
-          </code>
+          <ShortcutInput
+            value={preferences.shortcuts.window}
+            onCommit={(next) =>
+              updateShortcuts({ ...preferences.shortcuts, window: next })
+            }
+          />
         </div>
+
+        <p style={{ color: 'var(--text-muted)', fontSize: '12px', marginTop: '12px' }}>
+          Note: GNOME owns <code>Print</code>, <code>Shift+Print</code>, and{' '}
+          <code>Alt+Print</code> by default. To use PrintScreen here, unbind it in
+          GNOME Settings → Keyboard → Screenshots.
+        </p>
       </div>
 
       <div className="settings-section">

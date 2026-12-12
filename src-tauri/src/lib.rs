@@ -8,11 +8,12 @@ mod commands;
 mod error;
 mod history;
 mod preferences;
+mod shortcuts;
 mod tray;
 mod types;
 
 use tauri::{Manager, RunEvent};
-use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
+use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 /// Configure and run the Tauri application
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -23,7 +24,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(shortcuts::build_plugin())
         .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_drag::init())
         .setup(|app| {
@@ -40,8 +41,10 @@ pub fn run() {
             // Setup system tray
             tray::setup_tray(app.handle())?;
 
-            // Register global shortcuts
-            register_global_shortcuts(app)?;
+            // Register global shortcuts from current preferences
+            if let Err(e) = shortcuts::apply_shortcuts(&app.handle().clone()) {
+                eprintln!("Warning: failed to register global shortcuts: {}", e);
+            }
 
             // Window visibility controlled by tauri.conf.json
 
@@ -61,6 +64,7 @@ pub fn run() {
             // Preferences commands
             commands::get_preferences,
             commands::set_preferences,
+            commands::update_shortcuts,
             commands::get_output_folder,
             commands::browse_folder,
             // Region capture
@@ -89,63 +93,6 @@ pub fn run() {
             _ => {}
         }
     });
-}
-
-/// Register global keyboard shortcuts
-fn register_global_shortcuts(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    let _app_handle = app.handle().clone();
-
-    // Get preferences to read configured shortcuts
-    let prefs = app.state::<preferences::PreferencesStore>();
-    let preferences = prefs.get();
-
-    // Parse shortcuts from preferences
-    let full_screen_shortcut: Shortcut = preferences.shortcuts.full_screen.parse()?;
-    let region_shortcut: Shortcut = preferences.shortcuts.region.parse()?;
-    let window_shortcut: Shortcut = preferences.shortcuts.window.parse()?;
-
-    // Register shortcuts
-    app.handle().plugin(
-        tauri_plugin_global_shortcut::Builder::new()
-            .with_handler(move |_app, shortcut, event| {
-                if event.state() == ShortcutState::Pressed {
-                    let handle = _app.clone();
-                    if shortcut == &full_screen_shortcut {
-                        tauri::async_runtime::spawn(async move {
-                            if let Err(e) = commands::trigger_capture_full_screen(&handle).await {
-                                eprintln!("Full screen capture failed: {}", e);
-                            }
-                        });
-                    } else if shortcut == &region_shortcut {
-                        // Region capture - show overlay window
-                        if let Some(window) = _app.get_webview_window("overlay") {
-                            window.show().ok();
-                            window.set_focus().ok();
-                        }
-                    } else if shortcut == &window_shortcut {
-                        tauri::async_runtime::spawn(async move {
-                            if let Err(e) = commands::trigger_capture_window(&handle).await {
-                                eprintln!("Window capture failed: {}", e);
-                            }
-                        });
-                    }
-                }
-            })
-            .build(),
-    )?;
-
-    // Register the shortcuts (gracefully handle conflicts)
-    if let Err(e) = app.global_shortcut().register(full_screen_shortcut) {
-        eprintln!("Warning: Could not register full screen shortcut: {}", e);
-    }
-    if let Err(e) = app.global_shortcut().register(region_shortcut) {
-        eprintln!("Warning: Could not register region shortcut: {}", e);
-    }
-    if let Err(e) = app.global_shortcut().register(window_shortcut) {
-        eprintln!("Warning: Could not register window shortcut: {}", e);
-    }
-
-    Ok(())
 }
 
 /// Cleanup shortcuts on exit

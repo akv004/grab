@@ -4,6 +4,7 @@
 
 use crate::capture;
 use crate::error::GrabResult;
+use crate::preferences::PreferencesStore;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::TrayIconBuilder,
@@ -12,19 +13,25 @@ use tauri::{
 
 /// Setup the system tray
 pub fn setup_tray(app_handle: &AppHandle) -> GrabResult<()> {
+    // Read current shortcut labels from preferences so the menu reflects
+    // whatever the user picked in Settings.
+    let prefs = app_handle.state::<PreferencesStore>().get();
+
     // Get available monitors for submenu
     let screen_sources = capture::get_screen_sources().unwrap_or_default();
     
     // Create Full Screen submenu with monitor options
     let mut fullscreen_items: Vec<MenuItem<_>> = Vec::new();
     
-    for source in &screen_sources {
+    let screen_shortcuts = [&prefs.shortcuts.screen1, &prefs.shortcuts.screen2];
+
+    for (i, source) in screen_sources.iter().enumerate() {
         let item = MenuItem::with_id(
             app_handle,
             format!("capture_monitor_{}", source.id),
             &source.name,
             true,
-            None::<&str>,
+            screen_shortcuts.get(i).map(|s| s.as_str()),
         )?;
         fullscreen_items.push(item);
     }
@@ -43,7 +50,7 @@ pub fn setup_tray(app_handle: &AppHandle) -> GrabResult<()> {
         "capture_region",
         "Capture Region",
         true,
-        Some("CommandOrControl+Shift+2"),
+        Some(prefs.shortcuts.region.as_str()),
     )?;
 
     let capture_window = MenuItem::with_id(
@@ -51,7 +58,7 @@ pub fn setup_tray(app_handle: &AppHandle) -> GrabResult<()> {
         "capture_window",
         "Capture Window",
         true,
-        Some("CommandOrControl+Shift+3"),
+        Some(prefs.shortcuts.window.as_str()),
     )?;
 
     let separator1 = PredefinedMenuItem::separator(app_handle)?;
